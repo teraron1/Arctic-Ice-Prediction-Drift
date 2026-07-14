@@ -62,3 +62,36 @@ class LossItem:
 
     def to(self, device: torch.device):
         self.loss_callable.to(device)
+
+
+class EvalsCollector:
+    # [CLASS AI GENERATED]
+    def __init__(self):
+        self.reset_history()
+
+    def reset_history(self):
+        self.epoch_history = {
+            ExecPhase.TRAIN: {},
+            ExecPhase.VALID: {},
+        }
+
+    def collect(self, values: List[tuple], exec_phase: ExecPhase) -> None:
+        if exec_phase not in self.epoch_history:
+            self.epoch_history[exec_phase] = {}
+        
+        phase_hist = self.epoch_history[exec_phase]
+        
+        for typ, name, val in values:
+            key = (typ, name)
+            phase_hist.setdefault(key, []).append(val)
+
+    def compute_epoch_summary(self) -> Dict:
+        summary = {}
+        for phase, phase_hist in self.epoch_history.items():
+            for key, history in phase_hist.items():
+                count = len(history)
+                if count == 0:
+                    summary[(phase, *key)] = None
+                else:
+                    summary[(phase, *key)] = sum(history) / count
+        return summary

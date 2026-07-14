@@ -5,14 +5,18 @@ from generativelib.model.enums import ExecPhase
 
 
 # Константы для ключей
+ARCH_PARAMS_KEY = "arch"
 DATASET_KEY = "dataset"
 EXEC_PHASE_KEY = "exec_phase"
 EXECUTION_KEY = "execution"
 GLOBAL_PARAMS_KEY = "global_params"
 INIT_KEY = "init"
+LOSSES_KEY = "losses"
 MASK_PROCESSORS_KEY = "mask_processors"
 MODELS_KEY = "models"
+MODEL_PARAMS_KEY = "model_params"
 MODULES_KEY = "modules"
+OPTIMIZER_KEY = "optimizer"
 PATH_KEYS = "path"
 
 

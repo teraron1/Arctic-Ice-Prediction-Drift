@@ -10,6 +10,7 @@ from generativelib.model.arch.enums import Modules, ModelTypes
 from generativelib.model.enums import ExecPhase
 from generativelib.model.evaluators.base import LossItem
 from generativelib.model.train.base import OptimizationTemplate
+from generativelib.model.train.train import VisualizeHook
 
 from src.config_deserializer import TrainConfigDeserializer
 
@@ -85,3 +86,14 @@ class TrainContext(ABC):
             dataset_params=dataset_params
         )
     
+    def _visualize_hook(
+            self,
+            gen_callable: Callable
+    ) -> VisualizeHook:
+        glob_train_params = self.config_serializer.get_global_section(ExecPhase.TRAIN.name.lower())
+        visualize_interval = glob_train_params.get('visualize_interval', 5)
+
+        return VisualizeHook(
+            generate_fn=gen_callable,
+            interval=visualize_interval
+        )

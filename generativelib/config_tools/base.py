@@ -1,5 +1,5 @@
 import os
-from typing import Any, Dict
+from typing import Any, Dict, List, Union
 
 from generativelib.common.utils import Utils
 from generativelib.config_tools.default_values import get_default_conf
@@ -32,3 +32,18 @@ class ConfigReader:
             self.__create_config()
 
         self.config = Utils.from_json(self.conf_path)
+
+    def get_global_section(self, section: str) -> Dict[str, Any]:
+        return self.global_params.get(section, {})
+
+    def params_by_section(self, section: str, keys: Union[str, List[str]]) -> Union[Any, Dict[str, Any]]:
+        cur_section: Dict[str, Any] = self.global_params.get(section, {})
+
+        if isinstance(keys, str):
+            return cur_section.get(keys)
+
+        return {
+            key: cur_section.get(key)
+            for key in keys 
+            if key in cur_section
+        }

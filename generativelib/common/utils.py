@@ -1,3 +1,4 @@
+import cv2
 import json
 import numpy as np
 import os
@@ -8,6 +9,19 @@ import torch
 #Вспомогательные функции (работа с изображениями, JSON и воспроизводимость)
 class Utils:
     '''Вспомогательные функции'''
+
+    @staticmethod
+    def cv2_load_image(filename: str, cv2_read_mode: int=-1):
+        if cv2_read_mode == -1:
+            img = cv2.imread(filename)
+        else:
+            img = cv2.imread(filename, cv2_read_mode)
+
+        if img is None:
+            raise ValueError(f"Failed to load image {filename}")
+        
+        return img
+
     @staticmethod
     def from_json(path):
         with open(path, 'r', encoding='utf8') as f:

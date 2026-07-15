@@ -150,7 +150,7 @@ class ModuleOptimizersCollection(list[ModuleOptimizer], ITorchState):
         return self
     
 
-class OptimizerTemplate(ABC):
+class OptimizationTemplate(ABC):
     def __init__(self, model_params: Dict, module_optimizers: ModuleOptimizersCollection):
         super().__init__()
         self.optimizers = module_optimizers

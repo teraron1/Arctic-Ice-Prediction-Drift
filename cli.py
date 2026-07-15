@@ -27,5 +27,9 @@ def main():
         # model_type = ModelTypes[args.model.upper()]
         t_conf_deserializer = TrainConfigDeserializer(configs_folder, ExecPhase.TRAIN)
 
+        # if train_context:
+        #     train_manager = train_context.get_train_manager(device)
+        #     train_manager.run(is_load_weights=args.load_weights)
+
 if __name__ == '__main__':
     main()

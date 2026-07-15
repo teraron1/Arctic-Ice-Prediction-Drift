@@ -10,7 +10,7 @@ from generativelib.model.arch.enums import Modules, ModelTypes
 from generativelib.model.enums import ExecPhase
 from generativelib.model.evaluators.base import LossItem
 from generativelib.model.train.base import OptimizationTemplate
-from generativelib.model.train.train import VisualizeHook
+from generativelib.model.train.train import CheckpointHook, VisualizeHook
 
 from src.config_deserializer import TrainConfigDeserializer
 
@@ -97,3 +97,8 @@ class TrainContext(ABC):
             generate_fn=gen_callable,
             interval=visualize_interval
         )
+    
+    def _checkpoint_hook(self) -> CheckpointHook:
+        glob_train_params = self.config_serializer.get_global_section(ExecPhase.TRAIN.name.lower())
+        checkpoint_interval = glob_train_params.get('checkpoint_interval', 5)
+        return CheckpointHook(checkpoint_interval)

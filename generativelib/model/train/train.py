@@ -9,14 +9,17 @@ import matplotlib
 from matplotlib import pyplot as plt
 matplotlib.use('Agg')
 
+from generativelib.model.common.checkpoint import CheckpointManager
+from generativelib.model.common.interfaces import ITorchState
 from generativelib.model.enums import ExecPhase
+
 
 @dataclass
 class TrainData:
     epochs: int
     model_out_folder: str
     visualize_hook: VisualizeHook
-    # checkpoint_hook: CheckpointHook
+    checkpoint_hook: CheckpointHook
 
 
 class VisualizeHook:
@@ -58,3 +61,14 @@ class VisualizeHook:
                 inp, trg, mask = next(iter(loader))
                 proc_inp, gen = self.generate_fn(inp.to(device), mask.to(device))
                 self.__save(folder_path, proc_inp, trg, gen, phase)
+
+
+class CheckpointHook:
+    def __init__(self, interval: int):
+        self.interval = interval
+
+    def __call__(self, folder_path: str, epoch_id: int, obj: ITorchState):
+        file_path = os.path.join(folder_path, 'checkpoint.pt')
+
+        if (epoch_id + 1) % self.interval == 0:
+            CheckpointManager.save_state(obj, file_path)

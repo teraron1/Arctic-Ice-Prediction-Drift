@@ -6,12 +6,15 @@ import os
 import torch
 import matplotlib
 
+from torch.utils.data import DataLoader
+from tqdm import tqdm
 from matplotlib import pyplot as plt
 matplotlib.use('Agg')
 
 from generativelib.model.common.checkpoint import CheckpointManager
 from generativelib.model.common.interfaces import ITorchState
 from generativelib.model.enums import ExecPhase
+from generativelib.model.train.base import OptimizationTemplate
 
 
 @dataclass
@@ -72,3 +75,53 @@ class CheckpointHook:
 
         if (epoch_id + 1) % self.interval == 0:
             CheckpointManager.save_state(obj, file_path)
+
+
+class TrainManager:
+    def __init__(
+        self,
+        device: torch.device,
+        optim_template: OptimizationTemplate,
+        train_data: TrainData,
+        dataloaders: Dict[ExecPhase, DataLoader],
+    ):
+        self.device = device
+        self.dataloaders = dataloaders
+        self.optim_template = optim_template
+        self.train_data = train_data
+
+    def run(self, is_load_weights: bool=False) -> None:
+        epochs = self.train_data.epochs
+
+        # пути
+        model_folder_path = self.train_data.model_out_folder
+
+        checkpoint_folder = os.path.join(model_folder_path, 'checkpoints')
+        os.makedirs(checkpoint_folder, exist_ok=True)
+
+        visualizations_folder = os.path.join(model_folder_path, 'visualizations')
+
+        # хуки
+        checkpoint = self.train_data.checkpoint_hook
+        visualize = self.train_data.visualize_hook
+
+        # установка device для модулей
+        self.optim_template.to(self.device)
+
+        if is_load_weights:
+            check_path = os.path.join(checkpoint_folder, "checkpoint.pt")
+            CheckpointManager.load_state(self.optim_template.optimizers, check_path)
+
+        for epoch_id in range(epochs):
+            for phase, loader in self.dataloaders.items():
+                print(f"\n=== Epoch {epoch_id + 1}/{epochs} === ЭТАП: {phase.name}\n")
+
+                self.optim_template.mode_to(phase) # переключает режим архитектурных модулей, обнуляет историю по эпохам в модулях
+                for inp, target, mask in tqdm(loader):
+                    inp, trg, msk = inp.to(self.device), target.to(self.device), mask.to(self.device)
+                    self.optim_template.step(phase, inp, trg, msk) # Вызывает реализацию шага обучения конкретной стратегии (GAN/DIFFUSION Template...)
+
+                visualize(self.device, visualizations_folder, epoch_id, phase, loader ) # вызывает визуализацию батча по окончанию фазы
+                self.optim_template.all_print_phase_summary(phase) # выводит summary за эпоху по конкретной фазе (TRAIN/VALID)
+
+            checkpoint(checkpoint_folder, epoch_id, self.optim_template.optimizers) # вызывает сохранение чекпоинта

@@ -1,16 +1,22 @@
+import os
 import torch
+import torch.nn as nn
 import torchvision.transforms.v2
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Type, cast
 
+from generativelib.config_tools.default_values import DATASET_KEY, PATH_KEY
 from generativelib.dataset.loader import DatasetCreator
 from generativelib.model.arch.enums import Modules, ModelTypes
+from generativelib.model.arch.common_transforms import get_common_transforms
 from generativelib.model.enums import ExecPhase
 from generativelib.model.evaluators.base import LossItem
 from generativelib.model.train.base import OptimizationTemplate
-from generativelib.model.train.train import CheckpointHook, VisualizeHook
+from generativelib.model.train.train import CheckpointHook, TrainData, TrainManager, VisualizeHook
+from generativelib.preprocessing.preprocessor import DataPreprocessor
+from generativelib.preprocessing.processors import *
 
 from src.config_deserializer import TrainConfigDeserializer
 
@@ -69,6 +75,19 @@ class TrainContext(ABC):
                 mod_type: mod_losses
             })
 
+    def _preprocessor_metadata(self) -> Dict[str, Any]:
+        paths = self.config_serializer.params_by_section(section='path', keys=['masks', 'dataset'])
+
+        dataset_preprocessor = DataPreprocessor(
+            *paths.values(),
+            files_extensions=['.png'],
+            processors=[
+                RotateMask(),
+                AdjustToContent(),
+            ]
+        )
+        return dataset_preprocessor.get_metadata()
+
     def _model_template(self) -> OptimizationTemplate:
         model_params = self.config_serializer.model_params(self.model_type)
         arch_collection = self.config_serializer.optimize_collection(self.model_type)
@@ -102,3 +121,63 @@ class TrainContext(ABC):
         glob_train_params = self.config_serializer.get_global_section(ExecPhase.TRAIN.name.lower())
         checkpoint_interval = glob_train_params.get('checkpoint_interval', 5)
         return CheckpointHook(checkpoint_interval)
+    
+    def _train_data(
+        self,
+        visualize_hook: VisualizeHook,
+        checkpoint_hook: CheckpointHook    
+    ) -> TrainData:
+        # глобальные данные обучения и путей
+        glob_train_params = self.config_serializer.get_global_section(ExecPhase.TRAIN.name.lower())
+        glob_path_params = self.config_serializer.get_global_section(PATH_KEY)
+
+        # путь для вывода
+        processed_path = glob_path_params.get('processed', '')
+        model_output_path = self.model_type.name.lower()
+        final_output_path = os.path.join(processed_path, model_output_path)
+
+        return TrainData(
+            epochs=glob_train_params.get('epochs', 1000),
+            model_out_folder=final_output_path,
+            visualize_hook=visualize_hook,
+            checkpoint_hook=checkpoint_hook
+        )
+    
+    def get_train_manager(self, device: torch.device) -> TrainManager:
+        # метаданные о датасете
+        metadata = self._preprocessor_metadata()
+
+        # получение целевого размера изображения для нейросети
+        img_size = self.config_serializer.params_by_section(
+            section=DATASET_KEY,
+            keys='img_size'
+        )
+
+        # определение Compose трансформаций
+        transforms = get_common_transforms(cast(int, img_size))
+
+        # создание шаблона обучения
+        template = self._model_template()
+
+        # создание хука визуализации
+        visualize_hook = self._visualize_hook(gen_callable=template.generate)
+
+        # создание хука для чекпоинта
+        checkpoint_hook = self._checkpoint_hook()
+
+        # определение данных, необходимых в TrainManager
+        train_data = self._train_data(
+            visualize_hook=visualize_hook,
+            checkpoint_hook=checkpoint_hook
+        )
+
+        # создание менеджера датасета
+        ds_creator = self._dataset_creator(metadata, transforms)
+        dataloaders = ds_creator.create_loaders()
+
+        return TrainManager(
+            device=device,
+            optim_template=template,
+            train_data=train_data,
+            dataloaders=dataloaders
+        )

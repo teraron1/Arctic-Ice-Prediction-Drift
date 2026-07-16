@@ -17,7 +17,7 @@ MODELS_KEY = "models"
 MODEL_PARAMS_KEY = "model_params"
 MODULES_KEY = "modules"
 OPTIMIZER_KEY = "optimizer"
-PATH_KEYS = "path"
+PATH_KEY = "path"
 
 
 def get_default_train_conf():
@@ -35,7 +35,7 @@ def get_default_train_conf():
             "shuffle": False,
             "workers": 4,
         },
-        PATH_KEYS: {
+        PATH_KEY: {
             "dataset": ".data/preprocessed",
             "processed": ".data/processed",
         }
